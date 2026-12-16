@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>생활비 기록장</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="생활비 기록장">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffcd2e">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --y:#ffcd2e;
+  --yi:#1f1a10;
+  --bg:#faf7ee;
+  --card:#ffffff;
+  --soft:#f1f1ee;
+  --ink:#1f1a10;
+  --mut:#625e54;
+  --line:#e6e2d6;
+  --btn-bg:#1f1a10;
+  --btn-ink:#ffffff;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --y:#eeb91c;
+    --bg:#17150f;
+    --card:#211e16;
+    --soft:#2b271e;
+    --ink:#f5f1e6;
+    --mut:#b0a994;
+    --line:#3b372b;
+    --btn-bg:#ffcd2e;
+    --btn-ink:#1f1a10;
+  }
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{
+  background:linear-gradient(var(--y) 0 180px,var(--bg) 180px 100%);
+  color:var(--ink);
+  font:16px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
+  word-break:keep-all;
+}
+main{
+  width:100%;
+  max-width:400px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:26px;
+  padding:28px 22px 24px;
+  text-align:center;
+  box-shadow:0 12px 32px rgba(31,26,16,.08);
+}
+.icon{
+  width:96px;
+  height:96px;
+  border-radius:22px;
+  display:block;
+  margin:0 auto 16px;
+  box-shadow:0 6px 18px rgba(31,26,16,.14);
+}
+h1{
+  font-family:"Do Hyeon",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  font-weight:400;
+  font-size:30px;
+  line-height:1.15;
+  margin:0 0 6px;
+}
+.sub{
+  margin:0 0 22px;
+  color:var(--mut);
+  font-size:15px;
+}
+.go{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:54px;
+  padding:12px 18px;
+  border-radius:14px;
+  background:var(--btn-bg);
+  color:var(--btn-ink);
+  text-decoration:none;
+  font-weight:700;
+  font-size:17px;
+}
+.go:focus-visible{
+  outline:3px solid #c9321c;
+  outline-offset:3px;
+}
+.guide{
+  margin-top:20px;
+  padding:16px;
+  border-radius:16px;
+  background:var(--soft);
+  text-align:left;
+}
+.guide h2{
+  margin:0 0 10px;
+  font-size:15px;
+  font-weight:700;
+  color:var(--ink);
+}
+.guide ol{
+  margin:0;
+  padding-left:20px;
+  font-size:14px;
+  line-height:1.6;
+}
+.guide li+li{margin-top:4px}
+.note{
+  margin:10px 0 0;
+  font-size:13px;
+  color:var(--mut);
+}
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="./apple-touch-icon.png" alt="생활비 기록장 아이콘" width="96" height="96">
+  <h1>생활비 기록장</h1>
+  <p class="sub">마음담은치과의원 식비·커피·간식 기록</p>
+  <a id="go" class="go" href="https://script.google.com/macros/s/AKfycbwEHhcHXeBjvNnCkfAEviXbY3fAX59LbjInHTv_jbYvWFiaIYR05EOnrS30Z9NE3WIn/exec">생활비 기록장 열기</a>
+  <section class="guide" aria-label="아이폰 홈 화면 추가 안내">
+    <h2>아이폰 홈 화면에 추가하기</h2>
+    <ol>
+      <li>Safari 아래쪽 <strong>공유(↑)</strong> 버튼을 누릅니다.</li>
+      <li><strong>홈 화면에 추가</strong>를 누르면 위 아이콘으로 앱이 생깁니다.</li>
+    </ol>
+    <p class="note">홈 화면 아이콘을 누르면 바로 로그인 화면으로 이동합니다.</p>
+  </section>
+</main>
+<script>
+(function(){
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbwEHhcHXeBjvNnCkfAEviXbY3fAX59LbjInHTv_jbYvWFiaIYR05EOnrS30Z9NE3WIn/exec';
+  const isStandalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (isStandalone) {
+    const go = document.getElementById('go');
+    if (go) go.textContent = '생활비 기록장 여는 중...';
+    window.location.replace(APP_URL);
+  }
+})();
+</script>
+</body>
+</html>
