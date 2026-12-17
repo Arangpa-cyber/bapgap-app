@@ -230,8 +230,11 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.ch
 function sum(p){return p.items.reduce(function(a,x){return a+x[1]},0)}
 function isEvenSplit(items){
   if(!items||items.length<2)return false;
+  var mn=items[0][1],mx=mn;
+  for(var i=1;i<items.length;i++){if(items[i][1]<mn)mn=items[i][1];if(items[i][1]>mx)mx=items[i][1]}
+  if(mx-mn<=1)return true;
   var base=items[1][1];
-  for(var i=2;i<items.length;i++){if(items[i][1]!==base)return false}
+  for(var j=2;j<items.length;j++){if(items[j][1]!==base)return false}
   var diff=items[0][1]-base;
   return diff>=0&&diff<items.length*10;
 }
@@ -449,9 +452,9 @@ function payRowHtml(p,mgr){
       var byIn=Boolean(by&&p.items.some(function(x){return x[0]===by}));
       var outHtml=(by&&!byIn)?'<span class="rep-out">입력자: '+esc(by)+'</span>':'';
       if(isEvenSplit(p.items)){
-        var rem=p.items[0][1]-p.items[1][1];
+        var per=Math.floor(s/p.items.length),rem=s-per*p.items.length;
         badge='<span class="stag">함께 '+p.items.length+'명</span>';
-        amtHtml='<span class="amt"><span class="n">'+won(s)+'원</span><span class="mut">1인 '+(rem?'약 ':'')+won(p.items[1][1])+'원</span></span>';
+        amtHtml='<span class="amt"><span class="n">'+won(s)+'원</span><span class="mut">1인 '+(rem?'약 ':'')+won(per)+'원</span></span>';
         chipsHtml='<span class="chips">'+p.items.map(function(x){return chipHtml(x[0],'',false,x[0]===by)}).join('')+outHtml+'</span>';
       }else{
         badge='<span class="stag">'+p.items.length+'명</span>';
@@ -578,6 +581,7 @@ function open(p){
   if(ed.mode==='split'){
     if(!p)(mgr?staff():splitMembers()).forEach(function(n){ed.sel[n]=1});
     ed.tot=p?sum(p):0;
+    if(openSplit)split();
     ed.expr=ed.tot?String(ed.tot):'';
   }else{
     ed.expr=ed.amt[ed.act]?String(ed.amt[ed.act]):'';
@@ -585,7 +589,7 @@ function open(p){
   drawEd();$('sheet').classList.add('on');
 }
 function shut(){$('sheet').classList.remove('on');ed=null}
-function split(){var on=ed.ppl.filter(function(n){return ed.sel[n]}),k=on.length,b=k?Math.floor(ed.tot/k/10)*10:0;ed.amt={};on.forEach(function(n,i){ed.amt[n]=b+(i===0?ed.tot-b*k:0)})}
+function split(){var on=ed.ppl.filter(function(n){return ed.sel[n]}),k=on.length,b=k?Math.floor(ed.tot/k):0,rem=k?ed.tot-b*k:0;ed.amt={};on.forEach(function(n,i){ed.amt[n]=b+(i<rem?1:0)})}
 function edSum(){return ed.mode==='split'?ed.tot:ed.ppl.reduce(function(a,n){return a+(ed.amt[n]||0)},0)}
 function quick(n){var c={};S.pays.slice(-400).forEach(function(p){if(p.cat===ed.cat)p.items.forEach(function(x){if(x[1]>0)c[x[1]]=(c[x[1]]||0)+(x[0]===n?5:1)})});return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).slice(0,6)}
 function drawEd(){
@@ -609,8 +613,8 @@ function upEd(){
   $('es').textContent=won(s)+'원';
   if(sp){
     if(k&&s){
-      var b=Math.floor(s/k/10)*10,rem=s-b*k;
-      $('eh').textContent=k+'명 선택 · 1인당 '+won(b)+'원'+(rem?' (나머지 '+won(rem)+'원 첫 사람 포함)':'');
+      var b=Math.floor(s/k),rem=s-b*k;
+      $('eh').textContent=k+'명 선택 · 1인당 '+won(b)+'원'+(rem?' (나머지 '+rem+'원은 1원씩 분배)':'');
     }else if(k){
       $('eh').textContent=k+'명 선택됨 · 카드 결제 총액을 입력하세요.';
     }else{
