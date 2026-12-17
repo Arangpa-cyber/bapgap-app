@@ -50,7 +50,15 @@ h2{font-size:21px;line-height:1.2;margin-bottom:10px}
 .cardgrid .n{font-size:28px;line-height:1.1;margin-top:2px}
 .pay{display:block;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line)}
 .pay .n{font-size:21px}
+.pay .amt{text-align:right;flex:none;line-height:1.15}
+.pay .amt .mut{display:block;font-size:12px;margin-top:2px}
 .tag{font-size:14px;background:var(--y);color:var(--yi);padding:2px 9px;border-radius:99px;flex:none}
+.stag{font-size:12px;background:var(--soft);color:var(--ink);padding:2px 8px;border-radius:99px;flex:none;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}
+.chip{font-size:13px;background:var(--soft);color:var(--ink);padding:2px 8px;border-radius:8px;line-height:1.35}
+.chip.me{font-weight:700;box-shadow:inset 0 0 0 1px var(--ink)}
+.chip .rep{font-size:11px;background:var(--y);color:var(--yi);padding:1px 5px;border-radius:5px;margin-left:4px;font-weight:700}
+.rep-out{font-size:12px;color:var(--mut);margin-left:2px}
 .sp{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .add{margin:10px 16px;height:58px;border-radius:16px;background:var(--ink);color:var(--t);font-size:22px;flex:none}
 nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);flex:none;padding-bottom:env(safe-area-inset-bottom,0)}
@@ -220,6 +228,13 @@ function won(n){return Math.round(n).toLocaleString('ko-KR')}
 function man(n){return n?(n>=1e6?Math.round(n/1e4):Math.round(n/1e3)/10)+'만':''}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function sum(p){return p.items.reduce(function(a,x){return a+x[1]},0)}
+function isEvenSplit(items){
+  if(!items||items.length<2)return false;
+  var base=items[1][1];
+  for(var i=2;i<items.length;i++){if(items[i][1]!==base)return false}
+  var diff=items[0][1]-base;
+  return diff>=0&&diff<items.length*10;
+}
 function inM(k){return S.pays.filter(function(p){return ymOf(p.date)===k})}
 function staff(){return S.cfg.staff.filter(function(s){return s.on}).map(function(s){return s.n})}
 function isTouch(){return Boolean(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)}
@@ -324,7 +339,7 @@ function demoCall(fn,a){
   if(fn==='load'){
     if(!mgr){
       var mp=[];
-      st.pays.forEach(function(p){var mine=p.items.filter(function(x){return x[0]===me.n});if(!mine.length)return;var o={id:p.id,date:p.date,cat:p.cat,memo:p.memo,items:mine};if(p.items.some(function(x){return x[0]!==me.n}))o.shared=true;mp.push(o)});
+      st.pays.forEach(function(p){var mine=p.items.filter(function(x){return x[0]===me.n});if(!mine.length)return;var o={id:p.id,date:p.date,cat:p.cat,memo:p.memo,items:mine};if(p.items.some(function(x){return x[0]!==me.n})){o.shared=true;o.sharedTotal=p.items.reduce(function(a,x){return a+x[1]},0);o.sharedWith=p.items.map(function(x){return x[0]});if(p.by)o.by=p.by}mp.push(o)});
       var mm={};Object.keys(st.months).forEach(function(k){var d=st.months[k].days;mm[k]={days:Object.prototype.hasOwnProperty.call(d,me.n)?JSON.parse('{"'+me.n+'":'+d[me.n]+'}'):{},card:0}});
       return {me:{n:me.n,role:me.role,defaultPin:me.pin==='0000'},cfg:{daily:st.cfg.daily,cap:st.cfg.cap,unit:st.cfg.unit,staff:[{n:me.n,on:true,role:me.role}],members:st.cfg.staff.filter(function(s){return s.on}).map(function(s){return s.n})},pays:mp,months:mm,dailyCards:{}};
     }
@@ -332,7 +347,7 @@ function demoCall(fn,a){
     if(me.role==='원장')out.adminUsers=st.users.map(function(u,i){return {idx:i,n:u.n,on:u.on!==false,role:u.role,hasPin:true,isDefaultPin:u.pin==='0000'}});
     return out;
   }
-  if(fn==='savePay'){var p=a[1];st.pays=st.pays.filter(function(x){return x.id!==p.id});st.pays.push(JSON.parse(JSON.stringify(p)));return true}
+  if(fn==='savePay'){var p=JSON.parse(JSON.stringify(a[1])),prev=st.pays.filter(function(x){return x.id===p.id})[0];p.by=(prev&&prev.by)||me.n;st.pays=st.pays.filter(function(x){return x.id!==p.id});st.pays.push(p);return true}
   if(fn==='removePay'){var id=a[1];st.pays=st.pays.filter(function(x){return x.id!==id});return true}
   if(fn==='saveMonth'){var ym0=a[1],m0=a[2];st.months[ym0]=JSON.parse(JSON.stringify(m0));return true}
   if(fn==='saveDailyCard'){var dt=a[1],ca=a[2];if(!st.dailyCards)st.dailyCards={};if(ca>0)st.dailyCards[dt]=ca;else delete st.dailyCards[dt];return true}
@@ -424,6 +439,38 @@ function mgrDailyBox(ps,dayTot){
     '<p id="dcm" style="margin-top:8px;font-size:14px">'+dailyCardStatus(dayTot,dcVal)+'</p>'+
     '<p class="mut" style="margin-top:4px">'+(missing.length?'미입력 직원: '+missing.map(esc).join(', '):'전원 입력 완료')+'</p></div>';
 }
+function chipHtml(name,extra,isMe,isRep){
+  return '<span class="chip'+(isMe?' me':'')+'">'+esc(name)+(extra?' '+extra:'')+(isRep?'<span class="rep">입력자</span>':'')+'</span>';
+}
+function payRowHtml(p,mgr){
+  var s=sum(p),badge='',amtHtml='<span class="n">'+won(s)+'원</span>',chipsHtml='',by=p.by||'';
+  if(mgr){
+    if(p.items.length>1){
+      var byIn=Boolean(by&&p.items.some(function(x){return x[0]===by}));
+      var outHtml=(by&&!byIn)?'<span class="rep-out">입력자: '+esc(by)+'</span>':'';
+      if(isEvenSplit(p.items)){
+        var rem=p.items[0][1]-p.items[1][1];
+        badge='<span class="stag">함께 '+p.items.length+'명</span>';
+        amtHtml='<span class="amt"><span class="n">'+won(s)+'원</span><span class="mut">1인 '+(rem?'약 ':'')+won(p.items[1][1])+'원</span></span>';
+        chipsHtml='<span class="chips">'+p.items.map(function(x){return chipHtml(x[0],'',false,x[0]===by)}).join('')+outHtml+'</span>';
+      }else{
+        badge='<span class="stag">'+p.items.length+'명</span>';
+        chipsHtml='<span class="chips">'+p.items.map(function(x){return chipHtml(x[0],won(x[1]),false,x[0]===by)}).join('')+outHtml+'</span>';
+      }
+    }else if(p.items.length===1){
+      chipsHtml='<span class="chips">'+chipHtml(p.items[0][0],'',false,false)+'</span>';
+    }
+  }else if(p.shared){
+    var names=(p.sharedWith&&p.sharedWith.length)?p.sharedWith:[];
+    var mainAmt=p.sharedTotal||s;
+    var byInS=Boolean(by&&names.indexOf(by)>=0);
+    var outHtmlS=(by&&!byInS)?'<span class="rep-out">입력자: '+esc(by)+'</span>':'';
+    badge='<span class="stag">'+(names.length?'함께 '+names.length+'명':'함께')+'</span>';
+    amtHtml='<span class="amt"><span class="n">'+won(mainAmt)+'원</span>'+(p.sharedTotal?'<span class="mut">내 몫 '+won(s)+'원</span>':'')+'</span>';
+    if(names.length)chipsHtml='<span class="chips">'+names.map(function(n){return chipHtml(n,'',n===S.me.n,n===by)}).join('')+outHtmlS+'</span>';
+  }
+  return '<button class="pay" data-ed="'+esc(p.id)+'"><span class="row"><span class="tag">'+esc(p.cat)+'</span>'+badge+'<span class="sp">'+esc(p.memo||'')+'</span>'+amtHtml+'</span>'+chipsHtml+'</button>';
+}
 function vLog(){
   var d=D(day),s=addD(day,-d.getDay()),t=iso(new Date()),h='',ps=S.pays.filter(function(p){return p.date===day});
   for(var i=0;i<7;i++){var x=addD(s,i),a=S.pays.filter(function(p){return p.date===x}).reduce(function(q,p){return q+sum(p)},0);
@@ -434,8 +481,7 @@ function vLog(){
   var pinBan=(S.me.defaultPin&&!DEMO)?'<button type="button" class="cardbox" id="pinban" style="display:block;width:calc(100% - 32px);text-align:left;border:2px solid var(--red)"><b class="bad">초기 비밀번호(0000)를 사용 중입니다</b><br><span class="mut">여기를 눌러 본인 비밀번호로 바꿔 주세요.</span></button>':'';
   o+=pinBan+(mgr?mgrDailyBox(ps,tot):staffSummaryBox());
   if(!ps.length)return o+'<div class="empty"><p class="n" style="font-size:22px;color:var(--ink)">아직 기록이 없습니다</p><p>영수증을 보고 아래 버튼을 눌러 적어 주세요.</p></div>';
-  return o+'<div class="sec"><div class="row"><h2 style="flex:1;margin:0">하루 합계</h2><span class="n" style="font-size:28px">'+won(tot)+'원</span></div>'+ps.map(function(p){
-    return '<button class="pay" data-ed="'+esc(p.id)+'"><span class="row"><span class="tag">'+esc(p.cat)+'</span><span class="sp">'+esc(p.memo||'')+'</span>'+(p.shared?'<span class="mut" style="flex:none">(함께)</span>':'')+'<span class="n">'+won(sum(p))+'원</span></span>'+(mgr?'<span class="mut" style="display:block;margin-top:4px">'+p.items.map(function(x){return esc(x[0])+' '+won(x[1])}).join(', ')+'</span>':'')+'</button>'}).join('')+
+  return o+'<div class="sec"><div class="row"><h2 style="flex:1;margin:0">하루 합계</h2><span class="n" style="font-size:28px">'+won(tot)+'원</span></div>'+ps.map(function(p){return payRowHtml(p,mgr)}).join('')+
     '<p class="mut" style="margin-top:8px">기록을 누르면 고치거나 지울 수 있습니다.</p></div>';
 }
 function mHead(big,sub){return '<div class="top">'+topBadge()+'<div class="row"><button class="ic" data-ym="-1" aria-label="이전 달">&lsaquo;</button><h1 class="n" style="text-align:center">'+Math.floor(ym/100)+'년 '+ym%100+'월</h1><button class="ic" data-ym="1" aria-label="다음 달">&rsaquo;</button></div>'+(big?'<p class="n big" style="margin-top:14px">'+big+'</p><p>'+sub+'</p>':'')+'</div>'}
@@ -522,16 +568,16 @@ function open(p){
   if(p&&p.shared&&!isMgr()){toast('함께 결제한 내역 수정은 데스크에 요청해 주세요.');return}
   $('toast').style.display='none';
   var has=S.pays.some(function(x){return x.date===day&&x.cat==='점심'});
-  var mgr=isMgr();
-  ed=p?{id:p.id,old:p,date:p.date,cat:p.cat,memo:p.memo,amt:{},mode:'each'}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:day,cat:has?'커피':'점심',memo:'',amt:{},mode:mgr?lastMode:'each',tot:0,sel:{}};
+  var mgr=isMgr(),openSplit=Boolean(p&&mgr&&isEvenSplit(p.items));
+  ed=p?{id:p.id,old:p,date:p.date,cat:p.cat,memo:p.memo,amt:{},mode:openSplit?'split':'each'}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:day,cat:has?'커피':'점심',memo:'',amt:{},mode:mgr?lastMode:'each',tot:0,sel:{}};
   ed.sel={};ed.tot=0;ed.ppl=mgr?staff():splitMembers();
-  if(p)p.items.forEach(function(x){ed.amt[x[0]]=x[1];if(x[0]!==HOSP&&ed.ppl.indexOf(x[0])<0)ed.ppl.push(x[0])});
+  if(p)p.items.forEach(function(x){ed.amt[x[0]]=x[1];if(openSplit)ed.sel[x[0]]=1;if(x[0]!==HOSP&&ed.ppl.indexOf(x[0])<0)ed.ppl.push(x[0])});
   if(mgr)ed.ppl.push(HOSP);
   ed.act=ed.ppl.indexOf(S.me.n)>=0?S.me.n:ed.ppl[0];ed.fresh=true;
   if(!mgr)ed.mode='each';
   if(ed.mode==='split'){
-    (mgr?staff():splitMembers()).forEach(function(n){ed.sel[n]=1});
-    ed.tot=edSum();
+    if(!p)(mgr?staff():splitMembers()).forEach(function(n){ed.sel[n]=1});
+    ed.tot=p?sum(p):0;
     ed.expr=ed.tot?String(ed.tot):'';
   }else{
     ed.expr=ed.amt[ed.act]?String(ed.amt[ed.act]):'';
@@ -621,7 +667,7 @@ function applyPend(){
 function put(p,noCache){
   var lp=p;
   if(!isMgr()&&p.items&&p.items.some(function(x){return x[0]!==S.me.n})){
-    lp={id:p.id,date:p.date,cat:p.cat,memo:p.memo,items:p.items.filter(function(x){return x[0]===S.me.n}),shared:true};
+    lp={id:p.id,date:p.date,cat:p.cat,memo:p.memo,items:p.items.filter(function(x){return x[0]===S.me.n}),shared:true,sharedTotal:sum(p),sharedWith:p.items.map(function(x){return x[0]}),by:p.by||''};
   }
   S.pays=S.pays.filter(function(x){return x.id!==lp.id});S.pays.push(lp);S.pays.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   if(!noCache)saveCache();
@@ -630,7 +676,7 @@ function send(op){pend[op.id]=op;store('bab-pend',pend);
   return (op.del?call('removePay',op.id):call('savePay',op.pay)).then(function(){if(pend[op.id]===op){delete pend[op.id];store('bab-pend',pend)}draw();return true},function(e){var msg=String(e&&e.message||'');if(msg.indexOf('AUTH')>=0){AUTH=null;store('bab-auth',null);store('bab-cache',null);return loadUsers('비밀번호가 바뀌었습니다. 다시 로그인해 주세요.')}if(msg.indexOf('PERM')>=0){if(pend[op.id]===op){delete pend[op.id];store('bab-pend',pend)}toast('본인 기록만 고칠 수 있습니다.');return loadAll()}draw();toast('저장하지 못했습니다. 위의 빨간 줄을 눌러 주세요.')})}
 function doSave(){
   if(ed.mode==='split')split();
-  var p={id:ed.id,date:ed.date,cat:ed.cat,memo:$('memo').value.trim(),items:ed.ppl.filter(function(n){return ed.amt[n]>0}).map(function(n){return [n,ed.amt[n]]})},was=ed.old;
+  var p={id:ed.id,date:ed.date,cat:ed.cat,memo:$('memo').value.trim(),items:ed.ppl.filter(function(n){return ed.amt[n]>0}).map(function(n){return [n,ed.amt[n]]}),by:(ed.old&&ed.old.by)||S.me.n},was=ed.old;
   if(isMgr()){lastMode=ed.mode;store('bab-mode',lastMode)}
   put(p);day=p.date;ym=ymOf(day);shut();draw();
   send({id:p.id,pay:p}).then(function(ok){
