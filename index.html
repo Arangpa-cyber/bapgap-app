@@ -69,6 +69,18 @@ h2{font-size:21px;line-height:1.2;margin-bottom:10px}
 .rmchip{font-size:13px;background:var(--bg);border:1px solid var(--line);padding:4px 9px;border-radius:8px;min-height:30px}
 .rmchip.sent{border-color:var(--ink);font-weight:600}
 .rmall{margin-left:auto;background:var(--ink);color:var(--t);padding:5px 11px;border-radius:9px;font-size:13px;min-height:32px}
+.cl-form{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.cl-row{display:flex;gap:6px;align-items:stretch}
+.cl-in{flex:1;height:44px;border:2px solid var(--ink);border-radius:11px;background:var(--bg);padding:0 11px;font-size:16px}
+.cl-memo{width:100%;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 11px;font-size:14px}
+.cl-add{flex:none;height:44px;padding:0 16px;border-radius:11px;background:var(--ink);color:var(--t);font-size:16px}
+.cl-it{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.cl-it .cl-info{flex:1;min-width:0}
+.cl-it .cl-amt{font-size:19px}
+.cl-it .cl-act{display:flex;gap:4px;flex:none}
+.cl-go{background:var(--y);color:var(--yi);padding:5px 10px;border-radius:9px;font-size:13px;font-weight:700;min-height:32px}
+.cl-del{background:var(--bg);color:var(--mut);border:1px solid var(--line);width:32px;height:32px;border-radius:9px;font-size:15px}
+.cl-ok{font-size:11px;background:var(--bg);border:1px solid var(--line);color:var(--mut);padding:1px 6px;border-radius:6px;margin-left:4px}
 .sp{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .add{margin:10px 16px;height:58px;border-radius:16px;background:var(--ink);color:var(--t);font-size:22px;flex:none}
 nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);flex:none;padding-bottom:env(safe-area-inset-bottom,0)}
@@ -232,7 +244,7 @@ nav [aria-current=page]{color:var(--ink);box-shadow:inset 0 3px var(--ink)}
 var KEY=/*KEY*/"",URL0="https://arangpa-cyber.github.io/bapgap-app/",DEMO=/*DEMO*/null,API="https://script.google.com/macros/s/AKfycbwEHhcHXeBjvNnCkfAEviXbY3fAX59LbjInHTv_jbYvWFiaIYR05EOnrS30Z9NE3WIn/exec";
 var HOSP='병원 부담',CATS=['점심','커피','간식','기타'],WD='일월화수목금토';
 var AUTH=null,USERS=[],SEL_USER='';
-var S={me:null,cfg:null,pays:[],months:{},dailyCards:{},reminds:[],adminUsers:[]},view='log',day=iso(new Date()),ym=ymOf(day),ed=null,ued=null,calcSt=null,shareSt=null,pend={},tm=null,mt={},dct=null,lastMode='each',SYNCING=false;
+var S={me:null,cfg:null,pays:[],months:{},dailyCards:{},reminds:[],cardLogs:[],adminUsers:[]},view='log',day=iso(new Date()),ym=ymOf(day),ed=null,ued=null,calcSt=null,shareSt=null,pend={},tm=null,mt={},dct=null,lastMode='each',SYNCING=false;
 var DEMO_STATE=null,DEMO_ROLE='desk';
 function $(i){return document.getElementById(i)}
 function p2(n){return (n<10?'0':'')+n}
@@ -245,6 +257,39 @@ function won(n){return Math.round(n).toLocaleString('ko-KR')}
 function man(n){return n?(n>=1e6?Math.round(n/1e4):Math.round(n/1e3)/10)+'만':''}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function sum(p){return p.items.reduce(function(a,x){return a+x[1]},0)}
+function stripPair(str,o,c){
+  var out='',inP=0;
+  for(var i=0;i<str.length;i++){var ch=str.charAt(i);if(ch===o)inP++;else if(ch===c&&inP>0)inP--;else if(!inP)out+=ch}
+  return out;
+}
+function parseSms(raw){
+  var s=String(raw||'').split(String.fromCharCode(13)).join(' ').split(String.fromCharCode(10)).join(' ').trim();
+  if(!s)return {amt:0,memo:'',time:''};
+  var tm=s.match(/([0-2]?[0-9]:[0-5][0-9])/);
+  var time=tm?tm[1]:'';
+  var amt=0,re=/([0-9][0-9,]{0,9})[ ]*원/g,m;
+  while((m=re.exec(s))!==null){
+    var pre=s.slice(Math.max(0,m.index-6),m.index);
+    if(pre.indexOf('잔액')>=0||pre.indexOf('누적')>=0||pre.indexOf('한도')>=0)continue;
+    var n=+m[1].replace(/[^0-9]/g,'')||0;
+    if(n>0&&n<=9999999){amt=n;break}
+  }
+  if(!amt){
+    if(hasOp(s))amt=evalExpr(s)||0;
+    else if(/^[0-9, ]+$/.test(s))amt=+s.replace(/[^0-9]/g,'')||0;
+    else{
+      var nums=s.match(/[0-9][0-9,]{2,9}/g)||[];
+      for(var i=0;i<nums.length;i++){var n2=+nums[i].replace(/[^0-9]/g,'')||0;if(n2>=100&&n2<=9999999){amt=n2;break}}
+    }
+  }
+  var cl=stripPair(stripPair(s,'[',']'),'(',')');
+  cl=cl.replace(/(잔액|누적|한도)[^0-9]*[0-9,]+[ ]*원?/g,' ');
+  cl=cl.replace(/[0-9][0-9,]*[ ]*원/g,' ');
+  cl=cl.replace(/[0-9]{1,2}:[0-9]{2}/g,' ').replace(/[0-9]{1,4}[/-][0-9]{1,2}([/-][0-9]{1,2})?/g,' ');
+  ['카드승인','체크승인','법인승인','신용승인','결제완료','Web발신','일시불','할부','승인','취소','결제','체크','신용','법인','신한','현대','삼성','KB국민','국민','우리','하나','롯데','농협','비씨','기업','카드'].forEach(function(k){cl=cl.split(k).join(' ')});
+  var words=cl.split(' ').filter(function(w){return w&&w.indexOf('*')<0&&!/^[0-9,]+$/.test(w)});
+  return {amt:amt,memo:words.join(' ').trim().slice(0,30),time:time};
+}
 function isEvenSplit(items){
   if(!items||items.length<2)return false;
   if(items.some(function(x){return !(x[1]>0)}))return false;
@@ -364,9 +409,9 @@ function demoCall(fn,a){
       var mp=[];
       st.pays.forEach(function(p){var mine=p.items.filter(function(x){return x[0]===me.n});if(!mine.length)return;var o={id:p.id,date:p.date,cat:p.cat,memo:p.memo,items:mine};if(p.items.some(function(x){return x[0]!==me.n})||p.cardTotal>0){o.shared=true;o.sharedTotal=p.cardTotal||p.items.reduce(function(a,x){return a+x[1]},0);o.sharedWith=p.items.map(function(x){return x[0]});o.sharedItems=p.items.map(function(x){return [x[0],x[1]]});if(p.cardTotal>0)o.cardTotal=p.cardTotal;if(p.by)o.by=p.by}mp.push(o)});
       var mm={};Object.keys(st.months).forEach(function(k){var d=st.months[k].days;mm[k]={days:Object.prototype.hasOwnProperty.call(d,me.n)?JSON.parse('{"'+me.n+'":'+d[me.n]+'}'):{},card:0}});
-      return {me:{n:me.n,role:me.role,defaultPin:me.pin==='0000'},cfg:{daily:st.cfg.daily,cap:st.cfg.cap,unit:st.cfg.unit,staff:[{n:me.n,on:true,role:me.role}],members:st.cfg.staff.filter(function(s){return s.on}).map(function(s){return s.n})},pays:mp,months:mm,dailyCards:{},reminds:rems.filter(function(r){return r.n===me.n})};
+      return {me:{n:me.n,role:me.role,defaultPin:me.pin==='0000'},cfg:{daily:st.cfg.daily,cap:st.cfg.cap,unit:st.cfg.unit,staff:[{n:me.n,on:true,role:me.role}],members:st.cfg.staff.filter(function(s){return s.on}).map(function(s){return s.n})},pays:mp,months:mm,dailyCards:{},reminds:rems.filter(function(r){return r.n===me.n}),cardLogs:JSON.parse(JSON.stringify(st.cardLogs||[]))};
     }
-    var out={me:{n:me.n,role:me.role,defaultPin:me.pin==='0000'},cfg:JSON.parse(JSON.stringify(st.cfg)),pays:JSON.parse(JSON.stringify(st.pays)),months:JSON.parse(JSON.stringify(st.months)),dailyCards:JSON.parse(JSON.stringify(st.dailyCards||{})),reminds:JSON.parse(JSON.stringify(rems))};
+    var out={me:{n:me.n,role:me.role,defaultPin:me.pin==='0000'},cfg:JSON.parse(JSON.stringify(st.cfg)),pays:JSON.parse(JSON.stringify(st.pays)),months:JSON.parse(JSON.stringify(st.months)),dailyCards:JSON.parse(JSON.stringify(st.dailyCards||{})),reminds:JSON.parse(JSON.stringify(rems)),cardLogs:JSON.parse(JSON.stringify(st.cardLogs||[]))};
     if(me.role==='원장')out.adminUsers=st.users.map(function(u,i){return {idx:i,n:u.n,on:u.on!==false,role:u.role,hasPin:true,isDefaultPin:u.pin==='0000'}});
     return out;
   }
@@ -375,6 +420,8 @@ function demoCall(fn,a){
   if(fn==='updateMyShare'){var pid=a[1],amt=Math.round(+a[2]||0),tg=st.pays.filter(function(x){return x.id===pid})[0];if(!tg)throw new Error('PERM');tg.items.forEach(function(x){if(x[0]===me.n)x[1]=amt});return {ok:true,amt:amt}}
   if(fn==='sendRemind'){if(!st.reminds)st.reminds=[];var rd=a[1],rn=a[2]||[];rn.forEach(function(n){if(!st.reminds.some(function(x){return x.d===rd&&x.n===n}))st.reminds.push({d:rd,n:n,by:me.n})});return {ok:true}}
   if(fn==='dismissRemind'){st.reminds=(st.reminds||[]).filter(function(x){return !(x.d===a[1]&&x.n===me.n)});return {ok:true}}
+  if(fn==='saveCardLog'){if(!st.cardLogs)st.cardLogs=[];var ci=a[1],ent={id:ci.id||('c'+Date.now().toString(36)),d:ci.d,a:+ci.a,m:ci.m||'',t:ci.t||'12:00',by:me.n};st.cardLogs=st.cardLogs.filter(function(x){return x.id!==ent.id});st.cardLogs.push(ent);var ds=st.cardLogs.filter(function(x){return x.d===ent.d}).reduce(function(s,x){return s+x.a},0);if(!st.dailyCards)st.dailyCards={};if(ds>0)st.dailyCards[ent.d]=ds;else delete st.dailyCards[ent.d];return {item:ent,daySum:ds}}
+  if(fn==='removeCardLog'){var dt0=a[1],cid=a[2];st.cardLogs=(st.cardLogs||[]).filter(function(x){return x.id!==cid});var ds2=st.cardLogs.filter(function(x){return x.d===dt0}).reduce(function(s,x){return s+x.a},0);if(!st.dailyCards)st.dailyCards={};if(ds2>0)st.dailyCards[dt0]=ds2;else delete st.dailyCards[dt0];return {daySum:ds2}}
   if(fn==='saveMonth'){var ym0=a[1],m0=a[2];st.months[ym0]=JSON.parse(JSON.stringify(m0));return true}
   if(fn==='saveDailyCard'){var dt=a[1],ca=a[2];if(!st.dailyCards)st.dailyCards={};if(ca>0)st.dailyCards[dt]=ca;else delete st.dailyCards[dt];return true}
   if(fn==='setDesk'){var tg=a[1];st.users.forEach(function(u){if(u.role!=='원장')u.role=u.n===tg?'데스크':'직원'});st.cfg.staff.forEach(function(s){if(s.role!=='원장')s.role=s.n===tg?'데스크':'직원'});return true}
@@ -538,15 +585,34 @@ function payRowHtml(p,mgr){
   }
   return '<button class="pay" data-ed="'+esc(p.id)+'"><span class="row"><span class="tag">'+esc(p.cat)+'</span>'+badge+'<span class="sp">'+esc(p.memo||'')+'</span>'+amtHtml+'</span>'+chipsHtml+'</button>';
 }
+function cardLogBox(ps,mgr){
+  var logs=(S.cardLogs||[]).filter(function(c){return c.d===day});
+  if(!mgr&&!logs.length)return '';
+  var clSum=logs.reduce(function(a,c){return a+c.a},0);
+  var amtPool={};
+  ps.forEach(function(p){var pa=p.cardTotal||sum(p);if(pa>0)amtPool[pa]=(amtPool[pa]||0)+1});
+  var listHtml=logs.map(function(c){
+    var matched=amtPool[c.a]>0;if(matched)amtPool[c.a]--;
+    var sub=[];if(c.t)sub.push(esc(c.t));if(mgr&&c.by)sub.push('확인: '+esc(c.by));
+    return '<div class="cl-it"><div class="cl-info"><b>'+esc(c.m||'카드 결제')+'</b>'+(matched?'<span class="cl-ok">'+(mgr?'기록됨':'내 기록됨')+'</span>':'')+(sub.length?'<br><span class="mut">'+sub.join(' · ')+'</span>':'')+'</div><span class="n cl-amt">'+won(c.a)+'원</span><div class="cl-act"><button type="button" class="cl-go" data-clgo="'+esc(c.id)+'">'+(mgr?'직원 입력':'기록하기')+'</button>'+(mgr?'<button type="button" class="cl-del" data-cldel="'+esc(c.id)+'" aria-label="삭제">&times;</button>':'')+'</div></div>';
+  }).join('');
+  if(!mgr){
+    return '<div class="cardbox"><div class="row" style="margin-bottom:4px"><b style="flex:1">오늘 카드 결제 내역 (참고)</b><span class="mut">총 '+won(clSum)+'원</span></div><p class="mut" style="margin-bottom:6px">원장님이 확인한 카드 결제입니다. 내가 쓴 건을 눌러 바로 기록하세요.</p>'+listHtml+'</div>';
+  }
+  return '<div class="cardbox"><div class="row" style="margin-bottom:8px"><b style="flex:1">카드 결제 문자 내역</b><span class="mut">'+(logs.length?logs.length+'건 · '+won(clSum)+'원':'추가 시 카드 대조 자동 합산')+'</span></div>'+
+    '<div class="cl-form"><div class="cl-row"><input class="cl-in" id="cl-in" placeholder="결제 금액 또는 문자 붙여넣기" aria-label="결제 금액 또는 문자"><button type="button" class="cl-add n" id="cl-add">추가</button></div><input class="cl-memo" id="cl-memo" maxlength="30" placeholder="사용처/메모 (문자 붙여넣기 시 자동 입력)" aria-label="사용처 메모"></div>'+
+    (listHtml||'<p class="mut">오늘 적힌 카드 결제 문자가 아직 없습니다.</p>')+'</div>';
+}
 function vLog(){
   var d=D(day),s=addD(day,-d.getDay()),t=iso(new Date()),h='',ps=S.pays.filter(function(p){return p.date===day});
   for(var i=0;i<7;i++){var x=addD(s,i),a=S.pays.filter(function(p){return p.date===x}).reduce(function(q,p){return q+sum(p)},0);
     h+='<button data-day="'+x+'" aria-pressed="'+(x===day)+'">'+(x===t?'오늘':WD[i])+'<b class="n">'+D(x).getDate()+'</b><i>'+man(a)+'</i></button>'}
   var o='<div class="top">'+topBadge()+'<div class="row"><button class="ic" data-wk="-7" aria-label="지난주">&lsaquo;</button><h1 class="n" style="text-align:center">'+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일</h1><button class="ic" data-wk="7" aria-label="다음 주">&rsaquo;</button></div><div class="wk">'+h+'</div></div>';
   var tot=ps.reduce(function(a,p){return a+sum(p)},0);
-  var mgr=isMgr();
+  var mgr=isMgr(),own=isOwner();
   var pinBan=(S.me.defaultPin&&!DEMO)?'<button type="button" class="cardbox" id="pinban" style="display:block;width:calc(100% - 32px);text-align:left;border:2px solid var(--red)"><b class="bad">초기 비밀번호(0000)를 사용 중입니다</b><br><span class="mut">여기를 눌러 본인 비밀번호로 바꿔 주세요.</span></button>':'';
-  o+=pinBan+pendingBannerHtml()+(mgr?mgrDailyBox(ps,tot):staffSummaryBox());
+  var boxes=own?(cardLogBox(ps,true)+mgrDailyBox(ps,tot)):(mgr?(mgrDailyBox(ps,tot)+cardLogBox(ps,true)):(staffSummaryBox()+cardLogBox(ps,false)));
+  o+=pinBan+pendingBannerHtml()+boxes;
   if(!ps.length)return o+'<div class="empty"><p class="n" style="font-size:22px;color:var(--ink)">아직 기록이 없습니다</p><p>영수증을 보고 아래 버튼을 눌러 적어 주세요.</p></div>';
   return o+'<div class="sec"><div class="row"><h2 style="flex:1;margin:0">하루 합계</h2><span class="n" style="font-size:28px">'+won(tot)+'원</span></div>'+ps.map(function(p){return payRowHtml(p,mgr)}).join('')+
     '<p class="mut" style="margin-top:8px">기록을 누르면 고치거나 지울 수 있습니다.</p></div>';
@@ -665,6 +731,40 @@ function open(p){
     ed.expr=ed.amt[ed.act]?String(ed.amt[ed.act]):'';
   }
   drawEd();$('sheet').classList.add('on');
+}
+function openFromCard(cl){
+  if(!cl)return;
+  $('toast').style.display='none';
+  var mgr=isMgr();
+  ed={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:cl.d,cat:'점심',memo:cl.m||'',amt:{},mode:mgr?'each':'mine',tot:0,cardTotal:cl.a,sel:{}};
+  ed.ppl=mgr?staff():splitMembers();
+  if(mgr)ed.ppl.push(HOSP);
+  ed.fresh=true;
+  if(mgr){ed.act='__TOT__';ed.expr=String(cl.a)}
+  else{ed.amt[S.me.n]=cl.a;ed.sel[S.me.n]=1;ed.act=S.me.n;ed.expr=String(cl.a)}
+  drawEd();$('sheet').classList.add('on');
+}
+function addCardLog(){
+  var rawIn=$('cl-in')?$('cl-in').value.trim():'',rawMemo=$('cl-memo')?$('cl-memo').value.trim():'';
+  var parsed=parseSms(rawIn),amt=parsed.amt;
+  if(!(amt>0)){toast('결제 금액을 입력해 주세요');return}
+  var memo=(rawMemo||parsed.memo||'').slice(0,30);
+  var now=new Date(),tm=parsed.time||(p2(now.getHours())+':'+p2(now.getMinutes()));
+  var item={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),d:day,a:amt,m:memo,t:tm,by:S.me.n};
+  if(!S.cardLogs)S.cardLogs=[];
+  S.cardLogs.push(item);
+  if(!S.dailyCards)S.dailyCards={};
+  S.dailyCards[day]=S.cardLogs.filter(function(c){return c.d===day}).reduce(function(s,c){return s+c.a},0);
+  saveCache();draw();
+  call('saveCardLog',item).then(function(){toast('카드 결제를 추가했습니다 ('+won(amt)+'원)')},function(){toast('저장하지 못했습니다');loadAll()});
+}
+function delCardLog(id){
+  S.cardLogs=(S.cardLogs||[]).filter(function(c){return c.id!==id});
+  if(!S.dailyCards)S.dailyCards={};
+  var ds=S.cardLogs.filter(function(c){return c.d===day}).reduce(function(s,c){return s+c.a},0);
+  if(ds>0)S.dailyCards[day]=ds;else delete S.dailyCards[day];
+  saveCache();draw();
+  call('removeCardLog',day,id).then(function(){toast('카드 결제 내역을 지웠습니다')},function(){toast('삭제하지 못했습니다');loadAll()});
 }
 function shut(){$('sheet').classList.remove('on');ed=null}
 function split(){var on=ed.ppl.filter(function(n){return ed.sel[n]}),k=on.length,b=k?Math.floor(ed.tot/k):0,rem=k?ed.tot-b*k:0;ed.amt={};on.forEach(function(n,i){ed.amt[n]=b+(i<rem?1:0)})}
@@ -1022,7 +1122,7 @@ function loadAll(fromLogin){
     var msg=String(e&&e.message||'');
     if(msg.indexOf('AUTH')>=0){
       AUTH=null;store('bab-auth',null);store('bab-cache',null);
-      S={me:null,cfg:null,pays:[],months:{},dailyCards:{},adminUsers:[]};
+      S={me:null,cfg:null,pays:[],months:{},dailyCards:{},reminds:[],cardLogs:[],adminUsers:[]};
       return loadUsers(fromLogin?'이름 또는 비밀번호가 맞지 않습니다.':'다시 로그인해 주세요.');
     }
     if(fromLogin){$('lmsg').textContent='불러오지 못했습니다. 다시 눌러 주세요.';return}
@@ -1036,7 +1136,7 @@ document.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;var d=b.dataset;
   if(d.demo){DEMO_ROLE=d.demo;pend={};shut();shutU();loadAll();return}
   if(b.id==='refresh'){if(API)location.replace(location.pathname+'?v='+Date.now());else{toast('새로고침하고 있습니다');loadAll()}return}
-  if(b.id==='swuser'){AUTH=null;store('bab-auth',null);store('bab-cache',null);pend={};store('bab-pend',null);S={me:null,cfg:null,pays:[],months:{},dailyCards:{},adminUsers:[]};view='log';SEL_USER='';shutU();return loadUsers('')}
+  if(b.id==='swuser'){AUTH=null;store('bab-auth',null);store('bab-cache',null);pend={};store('bab-pend',null);S={me:null,cfg:null,pays:[],months:{},dailyCards:{},reminds:[],cardLogs:[],adminUsers:[]};view='log';SEL_USER='';shutU();return loadUsers('')}
   if(b.id==='chpin'||b.id==='pinban')return openPin();
   if(b.id==='psave')return savePin();
   if(b.id==='add')return open();
@@ -1063,7 +1163,7 @@ document.addEventListener('click',function(e){
   if(d.mode){
     if(d.mode===ed.mode)return;
     if(d.mode==='split'){
-      var tot=edSum(),any=ed.ppl.filter(function(n){return ed.amt[n]>0});
+      var tot=edSum()||ed.cardTotal||0,any=ed.ppl.filter(function(n){return ed.amt[n]>0});
       ed.sel={};
       (any.length>1?any:(isMgr()?staff():splitMembers())).forEach(function(n){ed.sel[n]=1});
       if(!isMgr())ed.sel[S.me.n]=1;
@@ -1126,6 +1226,9 @@ document.addEventListener('click',function(e){
     call('sendRemind',day,targets).then(function(){toast(targets.length===1?targets[0]+'님에게 입력을 요청했습니다':'미입력 직원 '+targets.length+'명에게 요청했습니다')},function(){toast('알림을 보내지 못했습니다')});
     return;
   }
+  if(b.id==='cl-add')return addCardLog();
+  if(d.cldel)return delCardLog(d.cldel);
+  if(d.clgo){var cl0=(S.cardLogs||[]).filter(function(c){return c.id===d.clgo})[0];if(cl0)openFromCard(cl0);return}
   if(d.dd){var r=calc(ym).rows[+d.i],m=M();m.days[r.n]=Math.max(0,Math.min(31,r.d+ +d.dd));upM();return saveM(ym)}
   if(d.fill){var mm=M();calc(ym).rows.forEach(function(r){mm.days[r.n]=+d.fill});upM();return saveM(ym)}
   if(d.cp){var c=calc(ym);return copy(d.cp==='all'?ym%100+'월 식비 정산'+String.fromCharCode(10)+c.rows.map(line).join(String.fromCharCode(10)):line(c.rows[+d.cp])+' 드립니다.')}
@@ -1134,6 +1237,18 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){if(e.target.id==='edate'&&e.target.value){ed.memo=$('memo').value;ed.date=e.target.value;drawEd()}});
 document.addEventListener('input',function(e){
+  if(e.target.id==='cl-in'){
+    var rawCl=e.target.value;
+    if(rawCl.length>=10||rawCl.indexOf('원')>=0||rawCl.indexOf(String.fromCharCode(10))>=0){
+      var psSms=parseSms(rawCl);
+      if(psSms.amt>0){
+        e.target.value=won(psSms.amt);
+        if(psSms.memo&&$('cl-memo')&&!$('cl-memo').value)$('cl-memo').value=psSms.memo;
+        toast('문자에서 '+won(psSms.amt)+'원을 읽었습니다');
+      }
+    }
+    return;
+  }
   if(e.target.id==='card'||e.target.id==='dcard'){
     var t=e.target.id,raw=e.target.value;
     if(hasOp(raw)){
@@ -1148,12 +1263,25 @@ document.addEventListener('input',function(e){
   }
 });
 document.addEventListener('focusout',function(e){
+  if(e.target.id==='cl-in'){
+    var rawCl=e.target.value;
+    if(rawCl.length>=10||rawCl.indexOf('원')>=0||rawCl.indexOf(String.fromCharCode(10))>=0){
+      var psSms=parseSms(rawCl);
+      if(psSms.amt>0){
+        e.target.value=won(psSms.amt);
+        if(psSms.memo&&$('cl-memo')&&!$('cl-memo').value)$('cl-memo').value=psSms.memo;
+        toast('문자에서 '+won(psSms.amt)+'원을 읽었습니다');
+      }
+    }
+    return;
+  }
   if(e.target.id==='card'||e.target.id==='dcard'){
     var t=e.target.id,v=evalExpr(e.target.value);
     if(v!==null){e.target.value=v?won(v):'';setCardVal(t,v,false)}
   }
 });
 document.addEventListener('keydown',function(e){
+  if((e.target.id==='cl-in'||e.target.id==='cl-memo')&&e.key==='Enter'){e.preventDefault();return addCardLog()}
   if((e.target.id==='card'||e.target.id==='dcard')&&e.key==='Enter'){
     var v0=evalExpr(e.target.value);
     if(v0!==null){e.target.value=v0?won(v0):'';setCardVal(e.target.id,v0,false)}
